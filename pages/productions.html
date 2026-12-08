@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#F6F1E4" />
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('fs25_ledger_theme_v1');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#14150F' : '#F6F1E4');
+      }
+    } catch (e) {}
+  })();
+</script>
+<meta name="description" content="Turn harvested FS25 crops into finished goods stage by stage, compare sell-now vs. process-further income, and build custom multi-stage recipes." />
+<link rel="icon" type="image/svg+xml" href="../assets/images/icons/favicon.svg" />
+<title>Field Ledger — Productions</title>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/norrvik.css">
+<link rel="stylesheet" href="../assets/css/style.css" />
+<link rel="stylesheet" href="../assets/css/components.css" />
+<link rel="stylesheet" href="../assets/css/responsive.css" />
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div id="nav-mount"></div>
+
+<main id="main-content">
+  <p class="eyebrow">Editable · Crop → product recipes</p>
+  <h1 class="page-title">Productions</h1>
+  <p class="page-lede">
+    Each recipe pulls its raw crop totals straight from the active farm's Field Ledger and converts
+    them stage by stage. Every stage is priced on its own — using your uploaded
+    <a href="reference.html">economy.xml</a> where it covers that good, catalog otherwise — so you
+    can see whether it's worth processing further or better to sell at an earlier stage. Build your
+    first recipe at the bottom of this page.
+  </p>
+
+  <div id="no-farm-state"></div>
+
+  <div id="farm-content">
+    <div class="panel price-basis-panel">
+      <label class="price-basis-label" for="price-basis-select">Auto prices use</label>
+      <select id="price-basis-select" class="cell-select price-basis-select">
+        <option value="avg">Average price (default)</option>
+        <option value="max">Maximum price</option>
+      </select>
+      <p class="panel-desc" id="price-basis-note" style="margin:8px 0 0;"></p>
+    </div>
+    <div id="production-panels"></div>
+    <div class="panel" id="empty-panel" style="display:none;">
+      <p class="panel-desc" style="margin:0;">No productions yet — build one below and it'll show up here, with its own "Sell at" comparison.</p>
+    </div>
+
+    <div class="panel" id="compare-panel" style="display:none;">
+      <h2 class="panel-title">Same good, different source</h2>
+      <p class="panel-desc">When two separate productions end up selling the same good (like Sugar from Sugarcane vs. Sugar beet), they're compared here.</p>
+      <div id="compare-body"></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title">Add a custom production</h2>
+      <p class="panel-desc">
+        Build a recipe of one or more stages — each stage can combine crops, the output of an
+        earlier stage, and manual inputs (things this site doesn't track, like Milk). e.g.
+        <em>Sugar beet → Sugar</em>, then <em>Sugar + Milk → Chocolate</em>. Saved recipes belong to
+        the active farm.
+      </p>
+      <div id="builder-name-row" class="form-row" style="margin-bottom:16px;">
+        <label>Production name (optional)
+          <input type="text" id="builder-name" placeholder="e.g. Sugar & Chocolate" />
+        </label>
+      </div>
+      <div id="builder-stages"></div>
+      <button id="builder-add-stage" class="add-row-btn" type="button">+ Add stage</button>
+      <div style="margin-top:16px;">
+        <button id="builder-submit" class="add-row-btn" type="button">+ Add production</button>
+      </div>
+    </div>
+
+    <div class="panel" id="custom-list-panel" style="display:none;">
+      <h2 class="panel-title">Your custom productions</h2>
+      <table class="summary-table">
+        <thead><tr><th>Name</th><th>Recipe</th><th class="col-remove"><span class="sr-only">Remove</span></th></tr></thead>
+        <tbody id="custom-list-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="site-footer">Field Ledger · stored locally in this browser</footer>
+</main>
+
+<script src="../assets/javascript/data.js"></script>
+<script src="../assets/javascript/storage.js"></script>
+<script src="../assets/javascript/economy.js"></script>
+<script src="../assets/javascript/app.js"></script>
+<script src="../assets/javascript/navigation.js"></script>
+<script>
+  let fields = ensureIds(loadFields());
+  let extras = loadProductionExtras();
+
+  function onDataChanged() {
+    fields = ensureIds(loadFields());
+    extras = loadProductionExtras();
+    render();
+  }
+
+  // Small tag after a price: where it came from, and "max" when the maximum
+  // was used. With the maximum chosen, a catalog price is flagged because the
+  // catalog has no maximum to use.
+  function priceTag(source, basis, saveLabel) {
+    const small = txt => ` <span class="muted" style="font-size:10.5px;">(${txt})</span>`;
+    if (source === "economy") return small(basis === "max" ? `${saveLabel} · max` : saveLabel);
+    if (source === "catalog" && autoPriceBasis() === "max") return small("catalog · no max");
+    return "";
+  }
+
+  // " · peaks in December" after a price whose peak month is known.
+  function peakNote(month) {
+    return month ? ` <span class="muted" style="font-size:10.5px;">· peaks in ${escapeHtml(month)}</span>` : "";
+  }
+
+  function renderPriceBasisControl() {
+    const select = document.getElementById("price-basis-select");
+    select.value = autoPriceBasis();
+    document.getElementById("price-basis-note").textContent = autoPriceBasis() === "max"
+      ? "Stages left on auto are valued at the highest price in your uploaded economy.xml history. Goods it doesn't cover keep their catalog price (the catalog has no maximum), and a price override always wins."
+      : "Stages left on auto are valued at the average price in your uploaded economy.xml history, or the catalog price where it doesn't cover a good. A price override always wins.";
+    if (economyHasPeakMonths() === false) {
+      document.getElementById("price-basis-note").textContent +=
+        " Your saved economy data was imported before peak months were tracked — re-upload economy.xml on the Crop Reference page to see the month each price peaks in.";
+    }
+  }
+
+  document.getElementById("price-basis-select").addEventListener("change", e => {
+    setAutoPriceBasis(e.target.value);
+    renderPriceBasisControl();
+    render();
+    renderBuilder();
+  });
+
+  function stageTable(prod, stage) {
+    const isCombine = stage.recipeMode === "combine" && stage.lines.length > 1;
+    const isTie = isCombine && stage.bottleneckIndices.length > 1;
+    const rows = stage.lines.map((l, li) => {
+      const isBottleneck = isCombine && stage.bottleneckIndices.includes(li);
+      const tagHtml = !isBottleneck ? "" : isTie
+        ? ' <span class="bottleneck-tag bottleneck-tag-equal" title="These inputs run out at the same time — all equally cap the stage">⚖ equal</span>'
+        : ' <span class="bottleneck-tag" title="This ingredient runs out first — it caps the whole stage">⚠ limiting</span>';
+      return `
+      <tr class="${isBottleneck ? (isTie ? "bottleneck-row-equal" : "bottleneck-row") : ""}">
+        <td>${cropByName(l.sourceLabel) ? cropChip(l.sourceLabel) : escapeHtml(l.sourceLabel)}${l.manualKey ? ' <span class="muted" style="font-size:10.5px;">(manual)</span>' : ""}${l.fieldNote ? ` <span class="muted" style="font-size:10.5px;">(${escapeHtml(l.fieldNote)})</span>` : ""}</td>
+        <td class="num">
+          ${l.manualKey
+            ? `<input type="number" class="cell-input num extra-input" min="0" step="any" value="${l.available}" data-extra-key="${escapeAttr(l.manualKey)}" style="width:90px;" aria-label="Manual amount of ${escapeAttr(l.sourceLabel)}" />`
+            : fmt(l.available, 0)}
+        </td>
+        <td class="num muted">${fmt(l.ratioIn, l.ratioIn % 1 ? 2 : 0)} → ${fmt(l.ratioOut, l.ratioOut % 1 ? 2 : 0)}</td>
+        <td class="num">${fmt(l.converted, 0)}${tagHtml}</td>
+      </tr>
+    `;
+    }).join("");
+
+    const sourceTag = priceTag(stage.priceSource, stage.priceBasis, "your save") + peakNote(stage.priceMonth);
+    const sellLine = stage.sellable
+      ? `<span class="stage-sell">sells for <strong>${euro(stage.income)}</strong> <span class="muted">(${fmt(stage.lots)} × ${euro(stage.price)})</span>${sourceTag}</span>`
+      : `<span class="stage-sell muted">not directly sellable</span>`;
+
+    const modeNote = isCombine
+      ? `<div class="mode-note mode-note-combine">🔗 Recipe mode — every input required together, capped by whichever runs out first.</div>`
+      : "";
+
+    return `
+      <div class="stage-block">
+        <div class="stage-head">
+          <span class="stage-label">${escapeHtml(stage.label)}</span>
+          <span class="stage-total">${fmt(stage.total, 0)} L</span>
+        </div>
+        <table class="ledger-table">
+          <thead><tr><th>Source</th><th class="num">Available</th><th class="num">Recipe</th><th class="num">Converted</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        ${modeNote}
+        <div class="extra-row">
+          <label>${escapeHtml(stage.extraLabel || "Extra")}
+            <input type="number" class="cell-input num extra-input" min="0" step="any"
+              value="${stage.extraAmount}" data-extra-key="${escapeAttr(stage.extraKey)}" />
+          </label>
+          <span class="muted">${isCombine ? (isTie ? "equal inputs" : "limiting input") : "converted"} ${fmt(stage.converted, 0)} L + extra = <strong>${fmt(stage.total, 0)} L</strong></span>
+        </div>
+        <div class="extra-row">${sellLine}</div>
+        <div class="stage-cycles">
+          <label>Cycles per month
+            <input type="number" class="cell-input num extra-input" min="0" step="any" placeholder="e.g. 60"
+              value="${stage.cyclesPerMonth || ""}" data-extra-key="${escapeAttr(stage.cyclesKey)}" />
+          </label>
+          <span class="stage-months" aria-live="polite">${stage.months === null
+            ? `<span class="muted">Enter this production's cycles per month to see how many months this stage takes.</span>`
+            : `⏱ ${fmt(stage.cyclesNeeded, 0)} cycles ÷ ${fmt(stage.cyclesPerMonth, stage.cyclesPerMonth % 1 ? 2 : 0)} per month = <strong>${formatMonths(stage.months)}</strong>`}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderProductionPanel(result) {
+    const { production, stages, best } = result;
+    const sellable = stages.filter(s => s.sellable);
+    return `
+      <div class="panel production-panel" data-prod="${escapeAttr(production.id)}">
+        <div class="production-header">
+          <div>
+            <h2 class="panel-title">${escapeHtml(production.name)}</h2>
+            <p class="panel-desc">${escapeHtml(production.description || "")}</p>
+          </div>
+          ${production.custom ? `<button type="button" class="row-remove custom-remove" data-remove-prod="${escapeAttr(production.id)}" title="Remove production" aria-label="Remove ${escapeAttr(production.name)}">✕</button>` : ""}
+        </div>
+        ${stages.map(s => stageTable(production, s)).join("")}
+        <table class="summary-table income-summary">
+          <thead>
+            <tr><th>Sell at</th><th class="num">Total</th><th class="num">÷ 1000 (floored)</th><th class="num">Price / 1000L</th><th class="num">Income</th></tr>
+          </thead>
+          <tbody>
+            ${sellable.length ? sellable.map(s => `
+              <tr>
+                <td>${cropByName(s.outputName) ? cropChip(s.outputName) : escapeHtml(s.outputName)}${s.id === best.id ? " 🏆" : ""}</td>
+                <td class="num">${fmt(s.total, 0)}</td>
+                <td class="num">${fmt(s.lots, 0)}</td>
+                <td class="num">${euro(s.price)}${priceTag(s.priceSource, s.priceBasis, "save")}${s.priceMonth ? `<div class="muted" style="font-size:10.5px;">peaks in ${escapeHtml(s.priceMonth)}</div>` : ""}</td>
+                <td class="num">${euro(s.income)}</td>
+              </tr>
+            `).join("") : `<tr><td colspan="5" class="muted">No stage in this recipe has a price set yet.</td></tr>`}
+          </tbody>
+        </table>
+        ${sellable.length > 1 ? `<p class="panel-desc" style="margin:10px 0 0;">🏆 marks the more profitable exit point — sell as ${escapeHtml(best.outputName)} rather than processing every stage.</p>` : ""}
+      </div>
+    `;
+  }
+
+  function render() {
+    renderNav("productions.html", false);
+
+    if (!getActiveFarmId()) {
+      document.getElementById("farm-content").style.display = "none";
+      renderNoFarmState("no-farm-state", "Create a farm to build recipes that turn its crops into finished goods.");
+      return;
+    }
+    document.getElementById("no-farm-state").innerHTML = "";
+    document.getElementById("farm-content").style.display = "";
+    renderPriceBasisControl();
+
+    extras = loadProductionExtras();
+    const custom = loadCustomProductions();
+    const productions = allProductions();
+    const results = productions.map(p => computeProduction(p, fields, extras));
+
+    document.getElementById("production-panels").innerHTML = results.map(renderProductionPanel).join("");
+    document.getElementById("empty-panel").style.display = results.length ? "none" : "";
+
+    // wire extra-amount inputs
+    document.querySelectorAll(".extra-input").forEach(el => {
+      el.addEventListener("change", e => {
+        const key = e.target.getAttribute("data-extra-key");
+        extras[key] = Math.max(0, parseFloat(e.target.value) || 0);
+        saveProductionExtras(extras);
+        render();
+      });
+    });
+
+    // wire custom production removal (from a production panel)
+    document.querySelectorAll("[data-remove-prod]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        const id = e.currentTarget.getAttribute("data-remove-prod");
+        saveCustomProductions(loadCustomProductions().filter(c => c.id !== id));
+        render();
+      });
+    });
+
+    // comparison: group by final product name (only priced, named sell points)
+    const byProduct = new Map();
+    results.filter(r => r.productName && r.income !== null).forEach(r => {
+      if (!byProduct.has(r.productName)) byProduct.set(r.productName, []);
+      byProduct.get(r.productName).push(r);
+    });
+    const groups = Array.from(byProduct.entries()).filter(([, list]) => list.length > 1);
+
+    if (groups.length) {
+      document.getElementById("compare-panel").style.display = "";
+      document.getElementById("compare-body").innerHTML = groups.map(([name, list]) => {
+        const sorted = [...list].sort((a, b) => (b.income || 0) - (a.income || 0));
+        const best = sorted[0];
+        return `
+          <h3 class="panel-title" style="font-size:15px;margin-top:18px;">${escapeHtml(name)}</h3>
+          <table class="summary-table">
+            <thead><tr><th>Production</th><th class="num">Income</th><th class="num">vs. best</th></tr></thead>
+            <tbody>
+              ${sorted.map(r => `
+                <tr>
+                  <td>${escapeHtml(r.production.name)}${r === best ? " 🏆" : ""}</td>
+                  <td class="num">${r.income === null ? "—" : euro(r.income)}</td>
+                  <td class="num muted">${r === best || best.income === null || r.income === null ? "—" : euro(r.income - best.income)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      }).join("");
+    } else {
+      document.getElementById("compare-panel").style.display = "none";
+    }
+
+    // custom production management table
+    const listPanel = document.getElementById("custom-list-panel");
+    if (custom.length) {
+      listPanel.style.display = "";
+      document.getElementById("custom-list-body").innerHTML = custom.map(rec => {
+        const prod = customToProduction(rec);
+        return `
+          <tr>
+            <td>${escapeHtml(prod.name)}</td>
+            <td class="muted">${escapeHtml(describeProductionRecipe(prod))}</td>
+            <td class="col-remove"><button type="button" class="row-remove" data-remove-custom="${escapeAttr(rec.id)}" aria-label="Remove ${escapeAttr(prod.name)}">✕</button></td>
+          </tr>
+        `;
+      }).join("");
+      document.querySelectorAll("[data-remove-custom]").forEach(btn => {
+        btn.addEventListener("click", e => {
+          const id = e.currentTarget.getAttribute("data-remove-custom");
+          saveCustomProductions(loadCustomProductions().filter(c => c.id !== id));
+          render();
+        });
+      });
+    } else {
+      listPanel.style.display = "none";
+    }
+  }
+
+  // ---------- Custom production builder ----------
+  function newLine() {
+    return { sourceType: "crop", cropName: CROPS[0].name, stageRef: "", manualName: "", restrictFields: false, fieldIds: [], ratioIn: 1, ratioOut: 1 };
+  }
+  function newStage() {
+    return { id: uid(), outputName: "", priceOverride: "", recipeMode: "combine", recipes: [newLine()] };
+  }
+
+  let builder = { name: "", stages: [newStage()] };
+
+  function renderBuilder() {
+    const mount = document.getElementById("builder-stages");
+    mount.innerHTML = builder.stages.map((stage, si) => {
+      const priorStages = builder.stages.slice(0, si);
+      const linesHtml = stage.recipes.map((line, ri) => {
+        let sourceControl = "";
+        let fieldRestrict = "";
+        if (line.sourceType === "crop") {
+          sourceControl = `<select data-si="${si}" data-ri="${ri}" data-field="cropName" class="line-input">${CROPS.map(c => `<option value="${escapeAttr(c.name)}" ${c.name === line.cropName ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>`;
+          const fieldsForCrop = fields.filter(f => f.crop === line.cropName);
+          const n = line.fieldIds.length;
+          fieldRestrict = `
+            <div class="field-restrict">
+              <label class="field-restrict-toggle">
+                <input type="checkbox" data-si="${si}" data-ri="${ri}" class="field-restrict-checkbox" ${line.restrictFields ? "checked" : ""} />
+                Use only specific fields of ${escapeHtml(line.cropName)}${n ? ` (${n} picked)` : ""} — instead of every field growing it
+              </label>
+              ${line.restrictFields ? `
+                <div class="field-picker">
+                  ${fieldsForCrop.length === 0
+                    ? `<span class="muted" style="font-size:12px;">No owned fields are growing ${escapeHtml(line.cropName)} yet.</span>`
+                    : fieldsForCrop.map(f => `
+                      <label class="field-picker-item">
+                        <input type="checkbox" data-si="${si}" data-ri="${ri}" class="field-picker-checkbox" value="${escapeAttr(f.id)}" ${line.fieldIds.includes(f.id) ? "checked" : ""} />
+                        <span>${escapeHtml(f.owned)} <span class="muted">— ${fmt(parseFloat(f.hectare) || 0, 2)} ha</span></span>
+                      </label>
+                    `).join("")}
+                </div>
+              ` : ""}
+            </div>
+          `;
+        } else if (line.sourceType === "stage") {
+          sourceControl = priorStages.length
+            ? `<select data-si="${si}" data-ri="${ri}" data-field="stageRef" class="line-input">
+                 <option value="">Choose a stage…</option>
+                 ${priorStages.map(s => `<option value="${escapeAttr(s.id)}" ${s.id === line.stageRef ? "selected" : ""}>${escapeHtml(s.outputName || "(unnamed stage)")}</option>`).join("")}
+               </select>`
+            : `<span class="muted" style="font-size:12px;">Add an earlier stage first</span>`;
+        } else {
+          sourceControl = `<input type="text" data-si="${si}" data-ri="${ri}" data-field="manualName" class="line-input" placeholder="e.g. Milk" value="${escapeAttr(line.manualName)}" />`;
+        }
+        return `
+          <div class="builder-line">
+            <select data-si="${si}" data-ri="${ri}" data-field="sourceType" class="line-input line-source-type" aria-label="Input source type">
+              <option value="crop" ${line.sourceType === "crop" ? "selected" : ""}>Crop</option>
+              <option value="stage" ${line.sourceType === "stage" ? "selected" : ""}>Earlier stage</option>
+              <option value="manual" ${line.sourceType === "manual" ? "selected" : ""}>Manual input</option>
+            </select>
+            <span class="builder-source-control">${sourceControl}</span>
+            <input type="number" data-si="${si}" data-ri="${ri}" data-field="ratioIn" class="line-input line-ratio" min="0.0001" step="any" value="${line.ratioIn}" title="Amount in" aria-label="Recipe amount in" />
+            <span class="muted" aria-hidden="true">→</span>
+            <input type="number" data-si="${si}" data-ri="${ri}" data-field="ratioOut" class="line-input line-ratio" min="0.0001" step="any" value="${line.ratioOut}" title="Amount out" aria-label="Recipe amount out" />
+            ${stage.recipes.length > 1 ? `<button type="button" class="row-remove" data-remove-line="${si}:${ri}" aria-label="Remove this input line">✕</button>` : `<span></span>`}
+          </div>
+          ${fieldRestrict}
+        `;
+      }).join("");
+
+      return `
+        <div class="builder-stage">
+          <div class="form-row">
+            <label>Stage ${si + 1} output name
+              <input type="text" data-si="${si}" data-field="outputName" class="line-input" placeholder="e.g. Sugar" value="${escapeAttr(stage.outputName)}" />
+            </label>
+            <label>Price override (optional)
+              <input type="number" data-si="${si}" data-field="priceOverride" class="line-input" min="0" step="1" placeholder="${autoPriceBasis() === 'max' ? 'auto (maximum)' : 'auto from catalog'}" value="${escapeAttr(stage.priceOverride)}" />
+            </label>
+            ${builder.stages.length > 1 ? `<button type="button" class="row-remove builder-remove-stage" data-remove-stage="${si}" style="align-self:end;" aria-label="Remove stage ${si + 1}">✕ Remove stage</button>` : ""}
+          </div>
+          ${stage.recipes.length > 1 ? `
+            <div class="mode-toggle-wrap">
+              <div class="mode-toggle-label">How do these ${stage.recipes.length} inputs combine? <span class="mode-toggle-required">— check this every time you add a line</span></div>
+              <div class="mode-toggle">
+                <button type="button" class="mode-btn ${stage.recipeMode === "combine" ? "active mode-combine" : ""}" data-si="${si}" data-set-mode="combine">
+                  🔗 Recipe — needs every input, capped by the scarcest one
+                </button>
+                <button type="button" class="mode-btn ${stage.recipeMode === "sum" ? "active mode-sum" : ""}" data-si="${si}" data-set-mode="sum">
+                  ➕ Either/or — each input adds up on its own
+                </button>
+              </div>
+            </div>
+          ` : ""}
+          <div class="builder-lines">${linesHtml}</div>
+          <button type="button" class="add-row-btn builder-add-line" data-add-line="${si}" style="margin-top:8px;">+ Add input line</button>
+        </div>
+      `;
+    }).join("");
+
+    mount.querySelectorAll("[data-set-mode]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        const si = parseInt(e.currentTarget.getAttribute("data-si"), 10);
+        builder.stages[si].recipeMode = e.currentTarget.getAttribute("data-set-mode");
+        renderBuilder();
+      });
+    });
+
+    // wire field changes
+    mount.querySelectorAll(".line-input").forEach(el => {
+      el.addEventListener("change", e => {
+        const si = parseInt(e.target.getAttribute("data-si"), 10);
+        const ri = e.target.hasAttribute("data-ri") ? parseInt(e.target.getAttribute("data-ri"), 10) : null;
+        const field = e.target.getAttribute("data-field");
+        const stage = builder.stages[si];
+        if (ri === null) {
+          stage[field] = e.target.value;
+        } else {
+          stage.recipes[ri][field] = e.target.value;
+          // A field-restriction only makes sense for the crop it was picked
+          // under — clear stale picks if the crop itself changes.
+          if (field === "cropName") {
+            stage.recipes[ri].fieldIds = [];
+          }
+        }
+        renderBuilder();
+      });
+    });
+
+    mount.querySelectorAll(".field-restrict-checkbox").forEach(el => {
+      el.addEventListener("change", e => {
+        const si = parseInt(e.target.getAttribute("data-si"), 10);
+        const ri = parseInt(e.target.getAttribute("data-ri"), 10);
+        const line = builder.stages[si].recipes[ri];
+        line.restrictFields = e.target.checked;
+        if (!line.restrictFields) line.fieldIds = [];
+        renderBuilder();
+      });
+    });
+
+    mount.querySelectorAll(".field-picker-checkbox").forEach(el => {
+      el.addEventListener("change", e => {
+        const si = parseInt(e.target.getAttribute("data-si"), 10);
+        const ri = parseInt(e.target.getAttribute("data-ri"), 10);
+        const fieldId = e.target.value;
+        const line = builder.stages[si].recipes[ri];
+        if (e.target.checked) {
+          if (!line.fieldIds.includes(fieldId)) line.fieldIds.push(fieldId);
+        } else {
+          line.fieldIds = line.fieldIds.filter(id => id !== fieldId);
+        }
+        renderBuilder();
+      });
+    });
+
+    mount.querySelectorAll("[data-add-line]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        const si = parseInt(e.target.getAttribute("data-add-line"), 10);
+        builder.stages[si].recipes.push(newLine());
+        renderBuilder();
+      });
+    });
+
+    mount.querySelectorAll("[data-remove-line]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        const [si, ri] = e.currentTarget.getAttribute("data-remove-line").split(":").map(Number);
+        builder.stages[si].recipes.splice(ri, 1);
+        renderBuilder();
+      });
+    });
+
+    mount.querySelectorAll("[data-remove-stage]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        const si = parseInt(e.currentTarget.getAttribute("data-remove-stage"), 10);
+        builder.stages.splice(si, 1);
+        renderBuilder();
+      });
+    });
+  }
+
+  document.getElementById("builder-add-stage").addEventListener("click", () => {
+    builder.stages.push(newStage());
+    renderBuilder();
+  });
+
+  document.getElementById("builder-name").addEventListener("change", e => {
+    builder.name = e.target.value;
+  });
+
+  document.getElementById("builder-submit").addEventListener("click", () => {
+    // Validate every stage and line before saving.
+    for (const stage of builder.stages) {
+      if (!stage.outputName.trim()) {
+        alert("Every stage needs an output name.");
+        return;
+      }
+      for (const line of stage.recipes) {
+        const ratioIn = parseFloat(line.ratioIn);
+        const ratioOut = parseFloat(line.ratioOut);
+        if (!(ratioIn > 0) || !(ratioOut > 0)) {
+          alert(`Check the recipe ratio for "${stage.outputName}" — both numbers must be greater than 0.`);
+          return;
+        }
+        if (line.sourceType === "stage" && !line.stageRef) {
+          alert(`Pick which earlier stage feeds "${stage.outputName}".`);
+          return;
+        }
+        if (line.sourceType === "manual" && !line.manualName.trim()) {
+          alert(`Name the manual input feeding "${stage.outputName}" (e.g. Milk).`);
+          return;
+        }
+        if (line.sourceType === "crop" && line.restrictFields && line.fieldIds.length === 0) {
+          alert(`Pick at least one field of ${line.cropName} feeding "${stage.outputName}", or turn off the field restriction.`);
+          return;
+        }
+      }
+    }
+
+    const rec = {
+      id: uid(),
+      name: builder.name,
+      stages: builder.stages.map(stage => ({
+        id: stage.id,
+        outputName: stage.outputName.trim(),
+        priceOverride: stage.priceOverride !== "" && !isNaN(parseFloat(stage.priceOverride)) ? parseFloat(stage.priceOverride) : null,
+        recipeMode: stage.recipeMode === "sum" ? "sum" : "combine",
+        recipes: stage.recipes.map(line => ({
+          source: line.sourceType === "crop" ? { type: "crop", name: line.cropName, fieldIds: line.restrictFields ? line.fieldIds.slice() : [] }
+                 : line.sourceType === "stage" ? { type: "stage", ref: line.stageRef }
+                 : { type: "manual", name: line.manualName.trim() },
+          ratioIn: parseFloat(line.ratioIn),
+          ratioOut: parseFloat(line.ratioOut),
+        })),
+      })),
+    };
+
+    const list = loadCustomProductions();
+    list.push(rec);
+    saveCustomProductions(list);
+
+    builder = { name: "", stages: [newStage()] };
+    document.getElementById("builder-name").value = "";
+    renderBuilder();
+    render();
+  });
+
+  renderBuilder();
+  render();
+</script>
+</body>
+</html>

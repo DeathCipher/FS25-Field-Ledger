@@ -1,0 +1,208 @@
+/* ============================================================================
+   FS25 Field Ledger — base styles
+   Design tokens (light + dark), resets, page-level layout/typography, and
+   accessibility primitives shared by every page. Sidebar, tables, cards, and
+   forms live in components.css; media queries live in responsive.css.
+
+   Theming: tokens are defined once as semantic names (--bg, --text, --accent,
+   etc.) with a light set on :root, a dark set applied either by the OS-level
+   prefers-color-scheme (when the person hasn't chosen explicitly) or by an
+   explicit data-theme="light"/"dark" attribute on <html> (set by the toggle
+   in the sidebar, see navigation.js, and persisted to localStorage).
+   ============================================================================ */
+
+:root {
+  /* ---- Light theme (default) ---- */
+  --bg: #F6F1E4;            /* page background — warm parchment */
+  --bg-elevated: #FFFDF8;   /* panels, sidebar, cards */
+  --bg-sunken: #ECE3CE;     /* inputs, hovers, mode buttons */
+  --bg-sunken-2: #E2D6B8;   /* nested table headers inside a stage block */
+  --text: #2A2317;          /* primary text — warm ink */
+  --text-muted: #75674E;    /* darkened slightly from a first pass to clear 4.5:1 on this bg */
+  --ink-rgb: 42, 35, 23;    /* --text as r,g,b, for low-alpha borders/washes */
+  --border: rgba(var(--ink-rgb), 0.14);
+  --border-strong: rgba(var(--ink-rgb), 0.28);
+  --accent: #8A5A12;        /* legible gold-ink for text/focus on this bg */
+  --accent-rgb: 138, 90, 18;
+  --positive: #4C7233;      /* legible green for text/borders on this bg */
+  --danger: #963E1C;        /* legible rust for text/borders on this bg */
+
+  /* ---- Brand constants (same in both themes: small filled "chips") ---- */
+  --gold: #D2A736;
+  --gold-rgb: 210, 167, 54;
+  --green-rgb: 124, 154, 84;
+  --rust-rgb: 183, 91, 51;
+  --ink-on-accent: #221B0E; /* dark text used on top of the gold fill */
+
+  --radius: 6px;
+  --font-display: "Norrvik", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-body: "Norrvik", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: "Norrvik", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+
+/* Follow the OS preference until the person picks a theme explicitly
+   (navigation.js only sets data-theme once the toggle has been used). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #14150F;
+    --bg-elevated: #1C1E17;
+    --bg-sunken: #262920;
+    --bg-sunken-2: #333628;
+    --text: #EDE6D3;
+    --text-muted: #A9A48F;
+    --ink-rgb: 237, 230, 211;
+    --border: rgba(var(--ink-rgb), 0.12);
+    --border-strong: rgba(var(--ink-rgb), 0.22);
+    --accent: #E8C158;
+    --accent-rgb: 232, 193, 88;
+    --positive: #7C9A54;
+    --danger: #CC764C;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14150F;
+  --bg-elevated: #1C1E17;
+  --bg-sunken: #262920;
+  --bg-sunken-2: #333628;
+  --text: #EDE6D3;
+  --text-muted: #A9A48F;
+  --ink-rgb: 237, 230, 211;
+  --border: rgba(var(--ink-rgb), 0.12);
+  --border-strong: rgba(var(--ink-rgb), 0.22);
+  --accent: #E8C158;
+  --accent-rgb: 232, 193, 88;
+  --positive: #7C9A54;
+  --danger: #CC764C;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+body {
+  display: flex;
+  min-height: 100vh;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+a { color: inherit; }
+
+::selection { background: var(--gold); color: var(--ink-on-accent); }
+
+/* ---------- Accessibility primitives ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  background: var(--gold);
+  color: var(--ink-on-accent);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  z-index: 100;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Page layout ---------- */
+main {
+  flex: 1;
+  padding: 44px 56px 80px;
+  max-width: 1180px;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin: 0 0 10px;
+}
+
+/* A short ledger-style rule under every page heading: a full hairline plus
+   a bolder gold tick, evoking a ruled ledger page rather than a plain
+   underline. Used once per page, so it stays a signature, not a habit. */
+h1.page-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 40px;
+  line-height: 1.1;
+  margin: 0 0 22px;
+  padding-bottom: 16px;
+  letter-spacing: -0.01em;
+  border-bottom: 1px solid var(--border-strong);
+  position: relative;
+}
+
+h1.page-title::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 56px;
+  height: 3px;
+  background: var(--gold);
+}
+
+.page-lede {
+  color: var(--text-muted);
+  font-size: 15px;
+  max-width: 640px;
+  margin: 0 0 36px;
+}
+
+.page-lede code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  background: var(--bg-sunken);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+footer.site-footer {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  margin-top: 12px;
+}

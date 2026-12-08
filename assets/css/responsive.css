@@ -1,0 +1,37 @@
+/* ============================================================================
+   FS25 Field Ledger — responsive behavior
+   Mobile sidebar collapse, stacking grids, and prefers-reduced-motion.
+   ============================================================================ */
+
+@media (max-width: 900px) {
+  body { flex-direction: column; }
+
+  #nav-mount {
+    position: relative;
+    width: 100%;
+    height: auto;
+  }
+
+  /* On mobile the sidebar starts collapsed to a brand bar + menu button;
+     tapping the button reveals the farm switcher, nav, and footer. */
+  .nav-toggle { display: flex; }
+  .nav-collapsible { display: none; }
+  #nav-mount.nav-open .nav-collapsible { display: flex; }
+
+  main { padding: 28px 20px 60px; }
+
+  .stat-row { grid-template-columns: 1fr; }
+  h1.page-title { font-size: 30px; }
+
+  .mode-toggle { grid-template-columns: 1fr; }
+  .builder-line { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

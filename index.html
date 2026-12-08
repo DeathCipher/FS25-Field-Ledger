@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#F6F1E4" />
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('fs25_ledger_theme_v1');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#14150F' : '#F6F1E4');
+      }
+    } catch (e) {}
+  })();
+</script>
+<meta name="description" content="Field Ledger tracks Farming Simulator 25 harvest yields, sell prices, seed needs, and production recipes across as many separate farms (save games) as you like, stored locally in your browser." />
+<link rel="icon" type="image/svg+xml" href="assets/images/icons/favicon.svg" />
+<title>Field Ledger — Overview</title>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/norrvik.css">
+<link rel="stylesheet" href="assets/css/style.css" />
+<link rel="stylesheet" href="assets/css/components.css" />
+<link rel="stylesheet" href="assets/css/responsive.css" />
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div id="nav-mount"></div>
+
+<main id="main-content">
+  <p class="eyebrow">FS25 · Field accounts</p>
+  <h1 class="page-title">Your farm, tallied.</h1>
+  <p class="page-lede">
+    One roster of owned fields feeds every page here — edit hectares and crop types once, on the
+    Field Ledger, and the Sell Price, Seed Needs, and Productions pages all recalculate automatically.
+    Playing more than one save game? Add a farm below or from the sidebar — each one keeps its own
+    fields, difficulty, and recipes.
+  </p>
+
+  <div class="hero">
+    <div class="stat-row" id="stat-row" style="margin-bottom:0;"></div>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Your farms</h2>
+    <p class="panel-desc">Name each farm after its save game. Switch which one is active any time — from here or from the sidebar.</p>
+    <div id="farms-table"></div>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Fields by crop</h2>
+    <p class="panel-desc">Hectares under cultivation on the active farm, grouped by what's planted.</p>
+    <table class="summary-table">
+      <thead>
+        <tr><th>Crop type</th><th class="num">Fields</th><th class="num">Hectares</th><th class="num">Share</th></tr>
+      </thead>
+      <tbody id="crop-summary-body"></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Where to next</h2>
+    <p class="panel-desc">Five working ledgers, one reference sheet — all scoped to whichever farm is active.</p>
+    <table class="summary-table">
+      <thead><tr><th>Page</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><a href="pages/ledger.html">Field Ledger →</a></td><td class="muted">Edit owned fields, hectares and crop types; see total crop yield.</td></tr>
+        <tr><td><a href="pages/income.html">Sell Price →</a></td><td class="muted">Projected income if every harvest is sold directly, by difficulty.</td></tr>
+        <tr><td><a href="pages/seeds.html">Seed Needs →</a></td><td class="muted">How much seed each field and crop type requires to plant.</td></tr>
+        <tr><td><a href="pages/productions.html">Productions →</a></td><td class="muted">Turn harvested crops into finished goods and price every stage.</td></tr>
+        <tr><td><a href="pages/totals.html">Total Sell →</a></td><td class="muted">The best way to cash in each crop — raw or processed — added up.</td></tr>
+        <tr><td><a href="pages/reference.html">Crop Reference →</a></td><td class="muted">The source data: liters, seed and price per hectare for every crop.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Backup &amp; restore</h2>
+    <p class="panel-desc">Everything above is stored only in this browser, for this site. Download a backup before clearing browser data, switching browsers, or moving to another computer.</p>
+    <div class="backup-actions">
+      <button id="export-btn" class="add-row-btn" type="button">⬇ Download backup (.json)</button>
+      <label class="add-row-btn" for="import-input" style="cursor:pointer;">
+        ⬆ Restore from file
+      </label>
+      <input id="import-input" type="file" accept="application/json" class="sr-only" aria-describedby="restore-note" />
+    </div>
+    <p class="panel-desc" id="restore-note" style="margin:10px 0 0;">Restoring replaces every farm currently stored in this browser with the ones in the file.</p>
+  </div>
+
+  <footer class="site-footer">Field Ledger · stored locally in this browser</footer>
+</main>
+
+<script src="assets/javascript/data.js"></script>
+<script src="assets/javascript/storage.js"></script>
+<script src="assets/javascript/app.js"></script>
+<script src="assets/javascript/navigation.js"></script>
+<script>
+  function onDataChanged() { render(); }
+
+  function renderFarmsTable() {
+    const mount = document.getElementById("farms-table");
+    const farms = loadFarms();
+    const activeId = getActiveFarmId();
+
+    const rows = farms.map(f => {
+      const snap = farmFieldsSnapshot(f.id);
+      const ha = snap.reduce((s, x) => s + (parseFloat(x.hectare) || 0), 0);
+      const isActive = f.id === activeId;
+      return `
+        <tr data-farm-id="${escapeAttr(f.id)}">
+          <td>
+            <label class="sr-only" for="farm-name-${escapeAttr(f.id)}">Farm name</label>
+            <input id="farm-name-${escapeAttr(f.id)}" type="text" class="cell-input farm-name-input" value="${escapeAttr(f.name)}" />
+          </td>
+          <td class="num">${fmt(snap.length)}</td>
+          <td class="num">${fmt(ha, 1)}</td>
+          <td>
+            ${isActive
+              ? `<span class="crop-chip"><span class="crop-dot" aria-hidden="true" style="background:var(--positive)"></span>Active</span>`
+              : `<button type="button" class="row-remove farm-switch-btn" style="opacity:1;color:var(--positive);font-size:12px;">Switch to this farm</button>`
+            }
+          </td>
+          <td class="col-remove">
+            <button type="button" class="row-remove farm-delete-btn" title="Delete farm" aria-label="Delete ${escapeAttr(f.name)}">✕</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    mount.innerHTML = `
+      <table class="ledger-table">
+        <thead>
+          <tr><th>Farm name</th><th class="num">Fields</th><th class="num">Hectares</th><th>Status</th><th class="col-remove"><span class="sr-only">Delete</span></th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <button id="add-farm-btn" class="add-row-btn" type="button">+ Add farm</button>
+    `;
+
+    mount.querySelectorAll(".farm-name-input").forEach(el => {
+      el.addEventListener("change", e => {
+        const id = e.target.closest("tr").getAttribute("data-farm-id");
+        renameFarm(id, e.target.value);
+        onDataChanged();
+      });
+    });
+
+    mount.querySelectorAll(".farm-switch-btn").forEach(el => {
+      el.addEventListener("click", e => {
+        const id = e.target.closest("tr").getAttribute("data-farm-id");
+        setActiveFarmId(id);
+        onDataChanged();
+      });
+    });
+
+    mount.querySelectorAll(".farm-delete-btn").forEach(el => {
+      el.addEventListener("click", e => {
+        const tr = e.target.closest("tr");
+        const id = tr.getAttribute("data-farm-id");
+        const farm = farms.find(f => f.id === id);
+        if (!farm) return;
+        if (!confirm(`Delete "${farm.name}" and all of its fields and recipes? This can't be undone.`)) return;
+        deleteFarm(id);
+        onDataChanged();
+      });
+    });
+
+    document.getElementById("add-farm-btn").addEventListener("click", () => {
+      const name = window.prompt("Name this farm (e.g. your save-game name):", `Farm ${loadFarms().length + 1}`);
+      if (name === null) return;
+      addFarm(name);
+      onDataChanged();
+    });
+  }
+
+  function render() {
+    renderNav("index.html", true);
+    renderFarmsTable();
+
+    const fields = ensureIds(loadFields());
+    const totalHa = fields.reduce((s, f) => s + (parseFloat(f.hectare) || 0), 0);
+    const totalFields = fields.length;
+    const cropCount = new Set(fields.map(f => f.crop)).size;
+
+    renderStatCards("stat-row", [
+      { value: fmt(totalFields), label: "Owned fields · this farm" },
+      { value: fmt(totalHa, 1), label: "Total hectares · this farm" },
+      { value: fmt(cropCount), label: "Crop types in rotation" },
+    ]);
+
+    const byCrop = sumByCrop(fields, f => parseFloat(f.hectare) || 0);
+    const fieldCounts = new Map();
+    fields.forEach(f => fieldCounts.set(f.crop, (fieldCounts.get(f.crop) || 0) + 1));
+    byCrop.sort((a, b) => b.total - a.total);
+
+    document.getElementById("crop-summary-body").innerHTML = byCrop.map(row => `
+      <tr>
+        <td>${cropChip(row.crop)}</td>
+        <td class="num">${fmt(fieldCounts.get(row.crop))}</td>
+        <td class="num">${fmt(row.total, 2)}</td>
+        <td class="num">${fmt(totalHa ? (row.total / totalHa) * 100 : 0, 0)}%</td>
+      </tr>
+    `).join("") || `<tr><td colspan="4" class="muted">${getActiveFarmId() ? "No fields yet — add one on the Field Ledger page." : "No farms yet — add one above to get started."}</td></tr>`;
+  }
+
+  document.getElementById("export-btn").addEventListener("click", () => {
+    const data = exportAllFarmsData();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `field-ledger-backup-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("import-input").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const payload = JSON.parse(reader.result);
+        const count = Array.isArray(payload.farms) ? payload.farms.length : 0;
+        if (!confirm(`Restore ${count} farm(s) from this file? This replaces every farm currently stored in this browser.`)) {
+          return;
+        }
+        importAllFarmsData(payload);
+        onDataChanged();
+        alert("Backup restored.");
+      } catch (err) {
+        alert("Couldn't read that file: " + err.message);
+      } finally {
+        e.target.value = "";
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  render();
+</script>
+</body>
+</html>

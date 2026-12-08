@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#F6F1E4" />
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('fs25_ledger_theme_v1');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#14150F' : '#F6F1E4');
+      }
+    } catch (e) {}
+  })();
+</script>
+<meta name="description" content="Projected FS25 income from selling every harvest directly, no processing, at Easy, Normal, or Hard sell prices." />
+<link rel="icon" type="image/svg+xml" href="../assets/images/icons/favicon.svg" />
+<title>Field Ledger — Income if sold directly</title>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/norrvik.css">
+<link rel="stylesheet" href="../assets/css/style.css" />
+<link rel="stylesheet" href="../assets/css/components.css" />
+<link rel="stylesheet" href="../assets/css/responsive.css" />
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div id="nav-mount"></div>
+
+<main id="main-content">
+  <p class="eyebrow">Editable · Income if sold directly</p>
+  <h1 class="page-title">Sell Price</h1>
+  <p class="page-lede">
+    Projected income from selling every harvest directly, no processing. Prices use your farm's
+    uploaded <code>economy.xml</code> wherever it covers a crop (see <a href="reference.html">Crop
+    Reference</a> to upload one); everything else falls back to the catalog, scaled by the
+    difficulty picked in the sidebar — Normal sells at 60% and Hard at a third of Easy.
+  </p>
+
+  <div id="no-farm-state"></div>
+
+  <div id="farm-content">
+    <div class="stat-row" id="stat-row"></div>
+
+    <div class="panel">
+      <h2 class="panel-title">Owned fields</h2>
+      <p class="panel-desc">Shared with the Field Ledger — edits here carry over there too.</p>
+      <div id="field-table"></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title">Income by crop type</h2>
+      <p class="panel-desc">Total liters are floored to the nearest 1000L lot before pricing, same as the sell point.</p>
+      <table class="summary-table">
+        <thead>
+          <tr>
+            <th>Crop type</th>
+            <th class="num">Total liters</th>
+            <th class="num">÷ 1000 (floored)</th>
+            <th class="num">Price / 1000L</th>
+            <th class="num">Total income</th>
+          </tr>
+        </thead>
+        <tbody id="income-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="site-footer">Field Ledger · stored locally in this browser</footer>
+</main>
+
+<script src="../assets/javascript/data.js"></script>
+<script src="../assets/javascript/storage.js"></script>
+<script src="../assets/javascript/mapfields.js"></script>
+<script src="../assets/javascript/economy.js"></script>
+<script src="../assets/javascript/app.js"></script>
+<script src="../assets/javascript/navigation.js"></script>
+<script>
+  let fields = ensureIds(loadFields());
+
+  function onDataChanged() {
+    fields = ensureIds(loadFields());
+    render();
+  }
+
+  function render() {
+    renderNav("income.html", false);
+
+    if (!getActiveFarmId()) {
+      document.getElementById("farm-content").style.display = "none";
+      renderNoFarmState("no-farm-state", "Create a farm to see projected income for its harvest.");
+      return;
+    }
+    document.getElementById("no-farm-state").innerHTML = "";
+    document.getElementById("farm-content").style.display = "";
+
+    renderFieldTable("field-table", fields, [
+      { header: "Liters / hectare", render: f => fmt(fieldLitersPerHa(f)) },
+      { header: "Total crop liters", render: f => fmt(fieldCropLiters(f), 0) },
+    ], onDataChanged, { yieldColumn: true });
+
+    const totals = sumByCrop(fields, fieldCropLiters).sort((a, b) => b.total - a.total);
+
+    let grandTotal = 0;
+    let unpriced = 0;
+
+    document.getElementById("income-body").innerHTML = totals.map(row => {
+      const lots = Math.floor(row.total / 1000);
+      const resolved = resolveCropPrice(row.crop);
+      const price = resolved.price;
+      const income = price === null ? null : lots * price;
+      if (income !== null) grandTotal += income; else unpriced++;
+      const priceTag = resolved.source === "economy" ? ` <span class="muted" style="font-size:10.5px;">(your save)</span>` : "";
+      return `
+        <tr>
+          <td>${cropChip(row.crop)}</td>
+          <td class="num">${fmt(row.total, 0)}</td>
+          <td class="num">${fmt(lots, 0)}</td>
+          <td class="num">${price === null ? "no price data" : euro(price) + priceTag}</td>
+          <td class="num">${income === null ? "—" : euro(income)}</td>
+        </tr>
+      `;
+    }).join("") || `<tr><td colspan="5" class="muted">No fields yet.</td></tr>`;
+
+    const diff = loadDifficulty();
+    renderStatCards("stat-row", [
+      { value: euro(grandTotal), label: "Projected total income" },
+      { value: DIFFICULTY_MULTIPLIERS[diff].label, label: "Difficulty setting" },
+      { value: fmt(unpriced), label: "Crop types without price data" },
+    ]);
+  }
+
+  render();
+</script>
+</body>
+</html>

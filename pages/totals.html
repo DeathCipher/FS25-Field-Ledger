@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#F6F1E4" />
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('fs25_ledger_theme_v1');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#14150F' : '#F6F1E4');
+      }
+    } catch (e) {}
+  })();
+</script>
+<meta name="description" content="For each crop on your active FS25 farm, compares selling raw against every production recipe it feeds into, and highlights the most profitable route." />
+<link rel="icon" type="image/svg+xml" href="../assets/images/icons/favicon.svg" />
+<title>Field Ledger — Total Sell</title>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/norrvik.css">
+<link rel="stylesheet" href="../assets/css/style.css" />
+<link rel="stylesheet" href="../assets/css/components.css" />
+<link rel="stylesheet" href="../assets/css/responsive.css" />
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div id="nav-mount"></div>
+
+<main id="main-content">
+  <p class="eyebrow">Best route per crop</p>
+  <h1 class="page-title">Total Sell</h1>
+  <p class="page-lede">
+    Not every crop can be sold directly — some only pay off once they're turned into a product
+    (or aren't sellable at all yet). This page checks, per crop, every way to cash it in — selling
+    it raw and every production recipe it feeds into — using your uploaded
+    <a href="reference.html">economy.xml</a> wherever it covers a price, and adds up the best
+    choice for each.
+  </p>
+
+  <div id="no-farm-state"></div>
+
+  <div id="farm-content">
+    <div class="stat-row" id="stat-row"></div>
+
+    <p class="panel-desc" id="price-basis-flag" style="margin:0 0 12px;" hidden>Auto prices are set to <strong>maximum</strong> — change this on the <a href="productions.html">Productions</a> page.</p>
+    <div class="panel">
+      <h2 class="panel-title">Best route by crop</h2>
+      <p class="panel-desc">🏆 marks the highest-income option for that crop. Other viable routes are listed underneath.</p>
+      <table class="summary-table">
+        <thead>
+          <tr>
+            <th>Crop</th>
+            <th class="num">Harvested</th>
+            <th>Best route</th>
+            <th class="num">Income</th>
+          </tr>
+        </thead>
+        <tbody id="totals-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="site-footer">Field Ledger · stored locally in this browser</footer>
+</main>
+
+<script src="../assets/javascript/data.js"></script>
+<script src="../assets/javascript/storage.js"></script>
+<script src="../assets/javascript/economy.js"></script>
+<script src="../assets/javascript/app.js"></script>
+<script src="../assets/javascript/navigation.js"></script>
+<script>
+  let fields = ensureIds(loadFields());
+  let extras = loadProductionExtras();
+
+  function onDataChanged() {
+    fields = ensureIds(loadFields());
+    extras = loadProductionExtras();
+    render();
+  }
+
+  function render() {
+    renderNav("totals.html", false);
+
+    if (!getActiveFarmId()) {
+      document.getElementById("farm-content").style.display = "none";
+      renderNoFarmState("no-farm-state", "Create a farm to compare its best sell routes.");
+      return;
+    }
+    document.getElementById("no-farm-state").innerHTML = "";
+    document.getElementById("farm-content").style.display = "";
+
+    document.getElementById("price-basis-flag").hidden = autoPriceBasis() !== "max";
+
+    const cropsPresent = Array.from(new Set(fields.map(f => f.crop))).sort((a, b) => a.localeCompare(b));
+
+    let grandTotal = 0;
+
+    const rows = cropsPresent.map(cropName => {
+      const total = cropTotalLiters(fields, cropName);
+      const options = sellRoutesForCrop(cropName, fields, extras).sort((a, b) => b.income - a.income);
+      const best = options[0] || null;
+
+      if (best) grandTotal += best.income;
+
+      const altList = options.slice(1);
+      const altHtml = altList.length
+        ? `<div class="muted alt-routes">` +
+          altList.map((o, i) => `<div>${i === 0 ? "vs. " : ""}${escapeHtml(o.label)}: ${euro(o.income)}</div>`).join("") +
+          `</div>`
+        : "";
+
+      return `
+        <tr>
+          <td>${cropChip(cropName)}</td>
+          <td class="num">${fmt(total, 0)}</td>
+          <td>
+            ${best ? `${escapeHtml(best.label)} 🏆` : `<span class="muted">No sell path available</span>`}
+            ${altHtml}
+          </td>
+          <td class="num">${best ? euro(best.income) : "—"}</td>
+        </tr>
+      `;
+    }).join("");
+
+    document.getElementById("totals-body").innerHTML = rows || `<tr><td colspan="4" class="muted">No fields yet — add one on the Field Ledger page.</td></tr>`;
+
+    renderStatCards("stat-row", [
+      { value: euro(grandTotal), label: "Best achievable total income" },
+      { value: fmt(cropsPresent.length), label: "Crop types in rotation" },
+    ]);
+  }
+
+  render();
+</script>
+</body>
+</html>

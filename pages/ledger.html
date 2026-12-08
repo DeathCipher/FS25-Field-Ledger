@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#F6F1E4" />
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('fs25_ledger_theme_v1');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#14150F' : '#F6F1E4');
+      }
+    } catch (e) {}
+  })();
+</script>
+<meta name="description" content="Edit the owned-field roster for your active FS25 farm — hectares and crop types per field, with total crop yield by type." />
+<link rel="icon" type="image/svg+xml" href="../assets/images/icons/favicon.svg" />
+<title>Field Ledger — Liters of crops per field</title>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/norrvik.css">
+<link rel="stylesheet" href="../assets/css/style.css" />
+<link rel="stylesheet" href="../assets/css/components.css" />
+<link rel="stylesheet" href="../assets/css/responsive.css" />
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div id="nav-mount"></div>
+
+<main id="main-content">
+  <p class="eyebrow">Editable · Liters of crops per field</p>
+  <h1 class="page-title">Field Ledger</h1>
+  <p class="page-lede">
+    This is the master roster for the active farm. Change an owned field's name, hectares, or crop
+    type here and it updates the Sell Price, Seed Needs, Productions, and Total Sell pages too —
+    they all read from the same list. Switch farms from the sidebar to edit a different save game.
+  </p>
+
+  <div id="no-farm-state"></div>
+
+  <div id="farm-content">
+    <div class="panel">
+      <h2 class="panel-title">Owned fields</h2>
+      <p class="panel-desc">Liters per hectare are looked up automatically from the crop reference sheet.</p>
+      <div id="field-table"></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title">Total crop yield by type</h2>
+      <p class="panel-desc">Fields with the same crop type are combined.</p>
+      <table class="summary-table">
+        <thead><tr><th>Crop type</th><th class="num">Total liters of crop</th></tr></thead>
+        <tbody id="crop-total-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer class="site-footer">Field Ledger · stored locally in this browser</footer>
+</main>
+
+<script src="../assets/javascript/data.js"></script>
+<script src="../assets/javascript/storage.js"></script>
+<script src="../assets/javascript/mapfields.js"></script>
+<script src="../assets/javascript/app.js"></script>
+<script src="../assets/javascript/navigation.js"></script>
+<script>
+  let fields = ensureIds(loadFields());
+
+  function onDataChanged() {
+    fields = ensureIds(loadFields());
+    render();
+  }
+
+  function render() {
+    renderNav("ledger.html", false);
+
+    if (!getActiveFarmId()) {
+      document.getElementById("farm-content").style.display = "none";
+      renderNoFarmState("no-farm-state", "Create a farm to start tracking its fields, crop types, and hectares.");
+      return;
+    }
+    document.getElementById("no-farm-state").innerHTML = "";
+    document.getElementById("farm-content").style.display = "";
+
+    renderFieldTable("field-table", fields, [
+      { header: "Liters / hectare", render: f => fmt(fieldLitersPerHa(f)) },
+      { header: "Total crop liters", render: f => fmt(fieldCropLiters(f), 0) },
+    ], onDataChanged, { yieldColumn: true });
+
+    const totals = sumByCrop(fields, fieldCropLiters).sort((a, b) => b.total - a.total);
+
+    document.getElementById("crop-total-body").innerHTML = totals.map(row => `
+      <tr><td>${cropChip(row.crop)}</td><td class="num">${fmt(row.total, 0)}</td></tr>
+    `).join("") || `<tr><td colspan="2" class="muted">No fields yet.</td></tr>`;
+  }
+
+  render();
+</script>
+</body>
+</html>

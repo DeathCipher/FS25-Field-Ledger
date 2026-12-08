@@ -1,0 +1,758 @@
+/* ============================================================================
+   FS25 Field Ledger — components
+   Sidebar & farm switcher, panels, tables, chips, stat cards, hero, forms,
+   and the custom-production builder. Base tokens/layout live in style.css;
+   media queries live in responsive.css.
+   ============================================================================ */
+
+/* ---------- Sidebar ---------- */
+#nav-mount {
+  width: 252px;
+  flex-shrink: 0;
+  background: var(--bg-elevated);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 20px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brand-mark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--ink-on-accent);
+  background: var(--gold);
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  letter-spacing: -0.5px;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.2px;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+
+/* ---------- Theme toggle ---------- */
+.theme-toggle {
+  background: var(--bg-sunken);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.theme-toggle:hover { border-color: var(--accent); }
+.theme-toggle:active { transform: scale(0.92); }
+
+/* The collapsible portion of the sidebar (farm switcher, nav, footer). On
+   desktop this is always visible; on narrow screens it's toggled by the
+   hamburger button (see .nav-toggle in responsive.css). */
+.nav-collapsible {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---------- Farm switcher ---------- */
+.farm-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(var(--gold-rgb), 0.06);
+}
+
+/* ---------- Mobile menu toggle (hidden on desktop; see responsive.css) ---------- */
+.nav-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: var(--bg-sunken);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 12px 20px;
+  cursor: pointer;
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px;
+  gap: 2px;
+  flex: 1;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 9px;
+  border-radius: var(--radius);
+  text-decoration: none;
+  color: var(--text-muted);
+  border-left: 3px solid transparent;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-item:hover {
+  background: var(--bg-sunken);
+  color: var(--text);
+}
+
+.nav-item.active {
+  background: var(--bg-sunken);
+  border-left-color: var(--accent);
+  color: var(--accent);
+}
+
+.nav-icon {
+  font-size: 13px;
+  width: 18px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.nav-labels { display: flex; flex-direction: column; }
+.nav-label { font-size: 13.5px; font-weight: 600; }
+.nav-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 1px; }
+.nav-item.active .nav-sub { color: rgba(var(--accent-rgb), 0.75); }
+
+.nav-footer {
+  padding: 16px 20px 22px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nav-stat {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 4px;
+}
+
+.nav-stat-value {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.nav-stat-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.diff-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.diff-select, .cell-select, .cell-input {
+  background: var(--bg-sunken);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-family: var(--font-body);
+  border-radius: var(--radius);
+  padding: 7px 8px;
+  font-size: 13px;
+}
+
+.diff-select { width: 100%; }
+
+.reset-btn {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  margin-top: 6px;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.reset-btn:hover { border-color: var(--danger); color: var(--danger); }
+.farm-switcher .reset-btn { margin-top: 0; border-color: var(--border-strong); color: var(--positive); }
+.farm-switcher .reset-btn:hover { border-color: var(--positive); background: rgba(var(--green-rgb), 0.1); }
+
+/* ---------- Panels ---------- */
+.panel {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px 26px;
+  margin-bottom: 28px;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.panel-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.panel-desc {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: 0 0 18px;
+}
+
+/* ---------- Hero ---------- */
+/* Faint horizontal rules evoke ruled ledger paper; the diagonal wash keeps
+   it from feeling flat. Used only here — one accent motif, not a habit. */
+.hero {
+  border: 1px solid var(--border);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 27px,
+      var(--border) 27px,
+      var(--border) 28px
+    ),
+    linear-gradient(160deg, var(--bg-elevated) 0%, var(--bg) 100%);
+  border-radius: 10px;
+  padding: 40px 44px;
+  margin-bottom: 32px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ---------- Tables ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ledger-table, .ref-table, .summary-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-table th, .ref-table th, .summary-table th {
+  text-align: left;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-on-accent);
+  background: var(--gold);
+  padding: 10px 12px;
+  font-weight: 600;
+}
+
+.ledger-table th:first-child, .ref-table th:first-child, .summary-table th:first-child { border-radius: 4px 0 0 0; }
+.ledger-table th:last-child, .ref-table th:last-child, .summary-table th:last-child { border-radius: 0 4px 0 0; }
+
+.ledger-table td, .ref-table td, .summary-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.ledger-table tbody tr:nth-child(odd), .ref-table tbody tr:nth-child(odd), .summary-table tbody tr:nth-child(odd) {
+  background: rgba(var(--ink-rgb), 0.025);
+}
+
+.ledger-table tbody tr:hover { background: rgba(var(--gold-rgb), 0.09); }
+
+th.num, td.num { text-align: right; font-family: var(--font-mono); }
+td.muted { color: var(--text-muted); }
+
+.cell-input, .cell-select {
+  width: 100%;
+  background: transparent;
+  border: 1px dashed transparent;
+}
+.cell-input.num { text-align: right; font-family: var(--font-mono); }
+.cell-input:hover, .cell-select:hover { border-color: var(--border-strong); }
+.cell-input:focus, .cell-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-sunken);
+}
+
+.col-remove { width: 36px; }
+.row-remove {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.row-remove:hover { opacity: 1; color: var(--danger); }
+.row-remove:disabled { opacity: 0.2; cursor: not-allowed; }
+
+.add-row-btn {
+  margin-top: 14px;
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+  color: var(--positive);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.add-row-btn:hover { border-color: var(--positive); background: rgba(var(--green-rgb), 0.1); }
+
+.backup-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.backup-actions .add-row-btn { margin-top: 0; }
+
+/* ---------- "No farms yet" empty state ---------- */
+.no-farm-panel {
+  text-align: center;
+  padding: 56px 32px;
+}
+.no-farm-panel .panel-title { font-size: 22px; }
+.no-farm-panel .panel-desc {
+  max-width: 440px;
+  margin-left: auto;
+  margin-right: auto;
+  margin-bottom: 20px;
+}
+.no-farm-panel .add-row-btn { margin-top: 0; }
+
+/* ---------- Crop chip ---------- */
+.crop-chip { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; }
+.crop-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.15); }
+
+/* ---------- Stat cards ---------- */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.stat-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px 22px;
+}
+
+.stat-card .stat-value {
+  font-family: var(--font-mono);
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--accent);
+  line-height: 1.1;
+}
+
+.stat-card .stat-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 8px;
+}
+
+/* ---------- Productions ---------- */
+.production-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stage-block {
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.stage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg-sunken);
+  padding: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.stage-label { color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+.stage-total { color: var(--accent); font-weight: 600; }
+
+.stage-block .ledger-table th { background: var(--bg-sunken-2); color: var(--text); }
+.stage-block .ledger-table td, .stage-block .ledger-table th { padding: 7px 14px; }
+
+.extra-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.extra-row label { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.extra-row input.extra-input {
+  width: 110px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  padding: 5px 8px;
+}
+
+.stage-sell { font-size: 12.5px; color: var(--positive); }
+.stage-sell.muted { color: var(--text-muted); }
+
+.bottleneck-row td { background: rgba(var(--rust-rgb), 0.12); }
+.bottleneck-row-equal td { background: rgba(var(--gold-rgb), 0.12); }
+.bottleneck-tag {
+  font-size: 10.5px;
+  color: var(--danger);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-left: 6px;
+}
+
+.bottleneck-tag-equal { color: var(--accent); }
+
+.mode-note {
+  font-size: 11.5px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  margin-top: 2px;
+}
+
+.mode-note-combine {
+  background: rgba(var(--rust-rgb), 0.14);
+  color: var(--text);
+  border: 1px solid rgba(var(--rust-rgb), 0.4);
+}
+
+.mode-note-sum {
+  background: rgba(var(--green-rgb), 0.12);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.alt-routes {
+  font-size: 11.5px;
+  margin-top: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.income-summary { margin-top: 4px; }
+
+.custom-remove { font-size: 15px; opacity: 0.7; }
+
+.custom-form { display: flex; flex-direction: column; gap: 14px; }
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.form-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.form-row input, .form-row select {
+  background: var(--bg-sunken);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-family: var(--font-body);
+  border-radius: var(--radius);
+  padding: 9px 10px;
+  font-size: 13.5px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.form-row input:focus, .form-row select:focus { outline: none; border-color: var(--accent); }
+/* Let grid/flex children shrink instead of spilling out of the panel
+   (number inputs have a wide built-in minimum width). */
+.form-row label, .form-row input, .form-row select { min-width: 0; }
+
+/* "Calculate it" panel: wider columns, and input + unit groups that fit. */
+.calc-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.calc-inline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.calc-inline input { flex: 1 1 0; width: 0; min-width: 0; }
+.calc-inline select { flex: 0 0 auto; width: auto; max-width: 45%; }
+.calc-unit { flex: none; font-size: 12px; color: var(--text-muted); text-transform: none; letter-spacing: normal; }
+
+.builder-stage {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 14px;
+  background: var(--bg-sunken);
+}
+
+.builder-lines { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+
+.builder-line {
+  display: grid;
+  grid-template-columns: 130px 1fr 70px auto 70px 28px;
+  gap: 8px;
+  align-items: center;
+}
+
+.builder-line .line-input {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-family: var(--font-body);
+  border-radius: var(--radius);
+  padding: 7px 8px;
+  font-size: 13px;
+  width: 100%;
+}
+
+.builder-line .line-ratio { width: 70px; }
+.builder-line .line-input:focus { outline: none; border-color: var(--accent); }
+
+.field-restrict {
+  margin: 6px 0 2px;
+  padding-left: 2px;
+}
+
+.field-restrict-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.field-restrict-toggle input { accent-color: var(--accent); }
+
+.field-picker {
+  margin-top: 8px;
+  margin-left: 22px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.field-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.field-picker-item input { accent-color: var(--accent); }
+
+.mode-toggle-wrap {
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: rgba(var(--gold-rgb), 0.08);
+}
+
+.mode-toggle-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.mode-toggle-required {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mode-btn {
+  background: var(--bg-elevated);
+  border: 2px solid var(--border-strong);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.35;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.mode-btn:hover { border-color: var(--border-strong); color: var(--text); }
+
+.mode-btn.active.mode-combine {
+  border-color: var(--danger);
+  background: rgba(var(--rust-rgb), 0.16);
+  color: var(--text);
+}
+
+.mode-btn.active.mode-sum {
+  border-color: var(--positive);
+  background: rgba(var(--green-rgb), 0.16);
+  color: var(--text);
+}
+
+/* ---------- Map field picker (Add field → Pick from your map) ---------- */
+.mode-btn-wide { grid-column: 1 / -1; }
+
+.map-filter { width: 100%; max-width: 280px; margin-bottom: 10px; }
+
+.map-pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+}
+.map-pick-item + .map-pick-item { border-top: 1px solid var(--border); }
+.map-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;           /* comfortable touch target */
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.map-pick-row:hover { background: var(--bg-sunken); }
+.map-pick-row input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+.map-pick-row.is-added { color: var(--text-muted); cursor: default; }
+.map-pick-row.is-added:hover { background: transparent; }
+.map-pick-name { flex: 1; font-weight: 500; }
+.map-pick-flag {
+  font-size: 11px;
+  color: var(--positive);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.map-pick-ha { font-family: var(--font-mono); font-size: 12.5px; text-align: right; min-width: 72px; }
+
+.map-status { margin: 10px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.map-status:empty { display: none; }
+.map-status.is-error { color: var(--danger); font-weight: 600; }
+
+.map-files input[type="file"] { text-transform: none; letter-spacing: normal; font-size: 12.5px; width: 100%; }
+.map-pick-name { display: flex; flex-direction: column; gap: 2px; }
+.map-pick-detail { font-size: 11.5px; font-weight: 400; color: var(--text-muted); }
+
+.map-option { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12.5px; cursor: pointer; }
+.map-option input { accent-color: var(--accent); width: 16px; height: 16px; }
+/* Field numbers are hidden unless "Show field numbers" is ticked. */
+.map-pick-list:not(.show-fields) .map-pick-detail { display: none; }
+
+/* ---------- Optional per-field yield ---------- */
+.yield-option { margin: 0 0 12px; }
+.yield-option .map-option { margin-bottom: 4px; }
+.yield-hint { margin: 0; font-size: 12.5px; }
+/* Wide enough for "100" plus the preset-list arrow; the number spinner is
+   removed because it ate the space (the dropdown covers quick picks). */
+.col-yield { min-width: 112px; }
+.col-yield .cell-input { min-width: 96px; padding-right: 6px; -moz-appearance: textfield; appearance: textfield; }
+.col-yield .cell-input::-webkit-outer-spin-button,
+.col-yield .cell-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---------- Optional savegame farmland.xml (ticks owned farmlands) ---------- */
+.map-owned { margin: 0 0 14px; padding: 12px; background: var(--bg-sunken); border: 1px solid var(--border); border-radius: var(--radius); }
+.map-owned-label { display: block; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; }
+.map-owned input[type="file"] { width: 100%; max-width: 420px; font-size: 12.5px; }
+.map-owned-farm { margin: 10px 0 0; font-size: 12.5px; }
+.map-owned-farm label { display: block; margin-bottom: 4px; }
+.map-owned .map-option { margin: 10px 0 0; }
+.map-owned .muted { color: var(--text-muted); font-weight: 400; }
+
+/* ---------- Note about changed fields (map picker) ---------- */
+.map-note { margin: 0 0 14px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--bg-sunken); border-radius: 0 var(--radius) var(--radius) 0; font-size: 12.5px; }
+.map-note p { margin: 0; }
+.map-note p + p { margin-top: 6px; }
+.link-btn { background: none; border: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; text-align: left; }
+.link-btn:hover { text-decoration-thickness: 2px; }
+
+/* ---------- Auto-price basis (Productions) ---------- */
+.price-basis-panel { margin-bottom: 16px; }
+.price-basis-label { display: block; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; }
+.price-basis-select { max-width: 280px; }
+
+/* ---------- Months a stage takes (Productions) ---------- */
+.stage-cycles { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0 0; font-size: 13px; }
+.stage-cycles label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); }
+.stage-cycles .extra-input { width: 96px; }
+.stage-months { min-width: 0; }

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#F6F1E4" />
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('fs25_ledger_theme_v1');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#14150F' : '#F6F1E4');
+      }
+    } catch (e) {}
+  })();
+</script>
+<meta name="description" content="Reference tables for FS25 Field Ledger: liters and seed rates per crop, plus real sell prices for the active farm once its economy.xml is uploaded." />
+<link rel="icon" type="image/svg+xml" href="../assets/images/icons/favicon.svg" />
+<title>Field Ledger — Crop Reference</title>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://deathcipher.github.io/Website-Fonts/Norrvik-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/norrvik.css">
+<link rel="stylesheet" href="../assets/css/style.css" />
+<link rel="stylesheet" href="../assets/css/components.css" />
+<link rel="stylesheet" href="../assets/css/responsive.css" />
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div id="nav-mount"></div>
+
+<main id="main-content">
+  <p class="eyebrow">Reference · Liters per hectare</p>
+  <h1 class="page-title">Crop Reference</h1>
+  <p class="page-lede">
+    Liters and seed rates per hectare are fixed gameplay values, shared by every farm — change
+    them in <code>js/data.js</code> if a game update changes a crop's yield. Prices are different:
+    each save's economy actually differs from the static catalog, so upload the active farm's own
+    <code>economy.xml</code> below and every price on this site will use it wherever it applies.
+  </p>
+
+  <div class="panel" id="economy-panel"></div>
+
+  <div class="panel">
+    <h2 class="panel-title">All crop types</h2>
+    <p class="panel-desc" id="crop-table-desc"></p>
+    <table class="ref-table">
+      <thead>
+        <tr>
+          <th>Crop type</th>
+          <th class="num">Liters / hectare</th>
+          <th class="num">Seeds / hectare</th>
+          <th class="num">Price / 1000L</th>
+        </tr>
+      </thead>
+      <tbody id="ref-body"></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Finished goods</h2>
+    <p class="panel-desc">Prices used by the Productions page for anything a recipe converts crops into.</p>
+    <table class="ref-table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th class="num">Price / 1000L</th>
+        </tr>
+      </thead>
+      <tbody id="product-ref-body"></tbody>
+    </table>
+  </div>
+
+  <footer class="site-footer">Field Ledger · prices use your uploaded economy.xml where available, otherwise the built-in catalog · stored locally in this browser</footer>
+</main>
+
+<script src="../assets/javascript/data.js"></script>
+<script src="../assets/javascript/storage.js"></script>
+<script src="../assets/javascript/economy.js"></script>
+<script src="../assets/javascript/app.js"></script>
+<script src="../assets/javascript/navigation.js"></script>
+<script>
+  function onDataChanged() { render(); }
+
+  function formatImportedAt(ts) {
+    if (!ts) return "";
+    try {
+      return new Date(ts).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function renderEconomyPanel() {
+    const mount = document.getElementById("economy-panel");
+    const farm = activeFarm();
+
+    if (!farm) {
+      mount.innerHTML = `
+        <h2 class="panel-title">No farm to upload to yet</h2>
+        <p class="panel-desc">Create a farm first, then come back here to upload its economy.xml.</p>
+        <button type="button" id="economy-no-farm-add-btn" class="add-row-btn">+ Create a farm</button>
+      `;
+      document.getElementById("economy-no-farm-add-btn").addEventListener("click", () => {
+        const name = window.prompt("Name your farm (e.g. your save-game name):", "Farm 1");
+        if (name === null) return;
+        addFarm(name);
+        render();
+      });
+      return;
+    }
+
+    const farmName = farm.name;
+    const econ = loadFarmEconomy();
+
+    if (!econ) {
+      mount.innerHTML = `
+        <h2 class="panel-title">Upload ${escapeHtml(farmName)}'s economy.xml</h2>
+        <p class="panel-desc">
+          Find it in your save folder as <code>economy.xml</code> (each save game has its own).
+          Every farm here keeps its own upload, so switch farms in the sidebar first if this isn't
+          the one you meant.
+        </p>
+        <p class="panel-desc">
+          FS25 always logs this file's price history at the Hard difficulty baseline, no matter
+          which difficulty your save actually runs — so every price is automatically converted from
+          there to whichever difficulty the sidebar's "Sell-price difficulty" is set to. Nothing to
+          choose here.
+        </p>
+        <div class="backup-actions">
+          <label class="add-row-btn" for="economy-upload-input" style="cursor:pointer;">⬆ Upload economy.xml</label>
+          <input id="economy-upload-input" type="file" accept=".xml,application/xml,text/xml" class="sr-only" />
+        </div>
+      `;
+    } else {
+      const total = CROPS.length + Object.keys(PRODUCT_PRICES).length;
+      const matched = econ.matchedCropCount + econ.matchedProductCount;
+      mount.innerHTML = `
+        <div class="production-header">
+          <div>
+            <h2 class="panel-title">${escapeHtml(farmName)}'s economy data</h2>
+            <p class="panel-desc" style="margin-bottom:6px;">
+              ${escapeHtml(econ.fileName || "economy.xml")}${econ.importedAt ? ` · uploaded ${escapeHtml(formatImportedAt(econ.importedAt))}` : ""}
+            </p>
+            <p class="panel-desc">
+              Matched <strong>${fmt(econ.matchedCropCount)}</strong> of ${fmt(CROPS.length)} crop types and
+              <strong>${fmt(econ.matchedProductCount)}</strong> of ${fmt(Object.keys(PRODUCT_PRICES).length)} finished goods
+              (${fmt(matched)} of ${fmt(total)} overall) — the rest use the catalog estimate below.
+            </p>
+          </div>
+        </div>
+        <p class="panel-desc" style="margin-top:-8px;">
+          Prices convert automatically from the file's Hard baseline to whichever difficulty the
+          sidebar's "Sell-price difficulty" is set to.
+        </p>
+        <div class="backup-actions">
+          <label class="add-row-btn" for="economy-upload-input" style="cursor:pointer;">⬆ Replace file</label>
+          <input id="economy-upload-input" type="file" accept=".xml,application/xml,text/xml" class="sr-only" />
+          <button type="button" id="economy-clear-btn" class="reset-btn" style="margin-top:0;">Remove imported data</button>
+        </div>
+      `;
+    }
+
+    document.getElementById("economy-upload-input").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = parseEconomyXml(String(reader.result));
+          saveFarmEconomy({ ...parsed, fileName: file.name, importedAt: Date.now() });
+          render();
+        } catch (err) {
+          alert("Couldn't import that file: " + err.message);
+        } finally {
+          e.target.value = "";
+        }
+      };
+      reader.onerror = () => alert("Couldn't read that file.");
+      reader.readAsText(file);
+    });
+
+    const clearBtn = document.getElementById("economy-clear-btn");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        if (!confirm(`Remove the imported economy data for ${farmName}? Prices will fall back to the catalog estimate.`)) return;
+        clearFarmEconomy();
+        render();
+      });
+    }
+  }
+
+  // Renders a price cell: the resolved price plus a small source note, and
+  // — for economy-sourced prices — the year's range, since a single
+  // average can hide how much a price actually swings.
+  function priceCell(resolved) {
+    if (resolved.price === null) return `<span class="muted">—</span>`;
+    if (resolved.source === "economy") {
+      return `
+        <div>${euro(resolved.price)} <span class="muted" style="font-size:10.5px;">(your save)</span></div>
+        <div class="muted" style="font-size:10.5px;">range ${euro(resolved.min)}–${euro(resolved.max)}</div>
+      `;
+    }
+    const diff = loadDifficulty();
+    return `${euro(resolved.price)} <span class="muted" style="font-size:10.5px;">(catalog, ${DIFFICULTY_MULTIPLIERS[diff].label})</span>`;
+  }
+
+  function render() {
+    renderNav("reference.html", false);
+    renderEconomyPanel();
+
+    const econ = loadFarmEconomy();
+    const noFarm = !activeFarm();
+    document.getElementById("crop-table-desc").textContent = econ
+      ? `Price is this farm's real economy.xml average where uploaded (hover isn't needed — the range is shown underneath); otherwise the catalog estimate at the sidebar's difficulty.`
+      : noFarm
+        ? `No farm created yet, so every price below is the catalog estimate at Easy difficulty. "—" means no catalog price is available either.`
+        : `No economy.xml uploaded for this farm yet, so every price below is the catalog estimate at the sidebar's difficulty. "—" means neither source has a value.`;
+
+    document.getElementById("ref-body").innerHTML = CROPS
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(c => `
+        <tr>
+          <td>${cropChip(c.name)}</td>
+          <td class="num">${fmt(c.liters)}</td>
+          <td class="num">${c.seeds === null ? "—" : fmt(c.seeds)}</td>
+          <td class="num">${priceCell(resolveCropPrice(c.name))}</td>
+        </tr>
+      `).join("");
+
+    document.getElementById("product-ref-body").innerHTML = Object.keys(PRODUCT_PRICES)
+      .sort((a, b) => a.localeCompare(b))
+      .map(name => `
+        <tr>
+          <td>${escapeHtml(name)}</td>
+          <td class="num">${priceCell(resolveProductPrice(name))}</td>
+        </tr>
+      `).join("");
+  }
+
+  render();
+</script>
+</body>
+</html>
