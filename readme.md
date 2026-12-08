@@ -1,3 +1,11 @@
+# Disclamier
+
+FS25 Field Ledger is an independent, fan-made companion application for Farming Simulator 25.
+
+It is not affiliated with, endorsed by, or sponsored by GIANTS Software GmbH.
+
+Farming Simulator and Farming Simulator 25 are trademarks of GIANTS Software GmbH. All respective intellectual property rights remain with their owners.
+
 # FS25 Field Ledger
 
 A small, static, client-side calculator for Farming Simulator 25: track owned
